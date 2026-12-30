@@ -198,6 +198,13 @@ internal class AppSettings
         set => SetProperty("pref_os", value);
     }
 
+    /// <summary>Default to version/next in this fork, with master still selectable.</summary>
+    public bool UseNextBuilds
+    {
+        get => FetchProperty("use_next_builds", true);
+        set => SetProperty("use_next_builds", value);
+    }
+
     /// <summary>
     /// Prefer New Dynamic Recompiler
     /// </summary>
