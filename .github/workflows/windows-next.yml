@@ -1,0 +1,31 @@
+name: Avalonia86 Windows (version-next updater)
+
+on:
+  push:
+    branches:
+      - feature/version-next-updates
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish Avalonia86 for Windows x64
+        run: dotnet publish Avalonia86/Avalonia86.csproj -c Release-MSDB -f net10.0 -r win-x64 --self-contained true -o publish/win-x64
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Avalonia86-version-next-Windows-x64
+          path: publish/win-x64/**
+          if-no-files-found: error
