@@ -884,7 +884,7 @@ public class Download86Manager : ModelBase
         var list = await FetchJson<GithubArtifacts>(httpClient, url);
         var artifacts = list?.Artifacts?
             .Where(a => a.Id > 0 && !a.Expired &&
-                a.Name != null && a.Name.StartsWith("86Box-Dev-Qt6-Windows-", StringComparison.Ordinal))
+                a.Name != null && a.Name.StartsWith("86Box-Dev-Qt6-Windows-64-", StringComparison.Ordinal))
             .Select(a => new JenkinsBase.Artifact
             {
                 FileName = a.Name + ".zip",
@@ -894,7 +894,7 @@ public class Download86Manager : ModelBase
             .ToList();
 
         if (artifacts == null || artifacts.Count == 0)
-            throw new InvalidDataException($"GitHub Actions run #{run.RunNumber} has no active Windows Qt 6 artifacts");
+            throw new InvalidDataException($"GitHub Actions run #{run.RunNumber} has no active Windows x64 Qt 6 artifacts");
 
         return new JenkinsBuild
         {
