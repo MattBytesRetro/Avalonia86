@@ -191,6 +191,7 @@ public partial class dlgUpdater : BaseWindow
             s.PreserveROMs = _m.PreserveROMs;
             s.PreferedOS = _m.SelectedOS.ID;
             s.PreferedCPUArch = _m.SelectedArch.ID;
+            s.UseNextBuilds = _m.UseNextBuilds;
             s.ArchivePath = _m.ArchivePath;
 
             t.Commit();
@@ -226,7 +227,7 @@ public class dlgUpdaterModel : ModelBase, IDisposable
     private dlgUpdaterModel _me;
     private IDtoNAME _sel_os, _sel_arch;
     private Artifact _sel_art;
-    bool _pref_ndr, _upt_roms, _save_roms, _dl_roms;
+    bool _pref_ndr, _upt_roms, _save_roms, _dl_roms, _use_next_builds;
     string _archive_path, _archive_name;
 
     //Names of the executables in the settings. There's no point in having two with the same name.
@@ -265,7 +266,10 @@ public class dlgUpdaterModel : ModelBase, IDisposable
     /// </summary>
     public bool CanUpdate
     {
-        get => _wanted_build == null && (_picked_build != null || _dm.LatestBuild != null && _dm.LatestBuild > CurrentBuild);
+        // GitHub Actions run numbers and Jenkins build numbers are unrelated,
+        // so a version/next build cannot be compared numerically with an installed 86Box.
+        get => _wanted_build == null && (_picked_build != null ||
+            _dm.LatestBuild != null && (_dm.UseNextBuilds || _dm.LatestBuild > CurrentBuild));
     }
 
     public string UpdateText
@@ -472,6 +476,20 @@ public class dlgUpdaterModel : ModelBase, IDisposable
             }
         } 
     }
+    /// <summary>Choose between the GitHub Actions version/next Windows builds and Jenkins master.</summary>
+    public bool UseNextBuilds
+    {
+        get => _use_next_builds;
+        set
+        {
+            if (value != _use_next_builds)
+            {
+                this.RaiseAndSetIfChanged(ref _use_next_builds, value);
+                this.RaisePropertyChanged(nameof(HasChanges));
+            }
+        }
+    }
+
     public bool UpdateROMs
     {
         get => _upt_roms;
@@ -613,6 +631,7 @@ public class dlgUpdaterModel : ModelBase, IDisposable
                    !ReferenceEquals(_me.SelectedOS, SelectedOS) ||
                    _me.PrefNDR != PrefNDR ||
                    _me.UpdateROMs != UpdateROMs ||
+                   _me.UseNextBuilds != UseNextBuilds ||
                    _me.PreserveROMs != PreserveROMs ||
                    !string.Equals(_me.ArchivePath, ArchivePath);
         }
@@ -637,6 +656,9 @@ public class dlgUpdaterModel : ModelBase, IDisposable
             new IDtoNAME() { ID = "mac", Name = "macOS" },
             new IDtoNAME() { ID = "windows", Name = L.T("Msg.Windows") },
         };
+
+        UseNextBuilds = s.UseNextBuilds;
+        _dm.UseNextBuilds = UseNextBuilds;
 
         if (Design.IsDesignMode)
         {
