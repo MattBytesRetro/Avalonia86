@@ -280,7 +280,7 @@
 								<TextBlock Grid.Row="4" Grid.ColumnSpan="3" FontStyle="Italic" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Text="{DynamicResource Upd.RomsNote}" />
 								<CheckBox Grid.Row="5" Grid.ColumnSpan="3" Margin="0, 10, 0, 0"
 										  IsChecked="{Binding UseNextBuilds}"
-										  Content="Use 86Box version/next Windows x64 builds (GitHub Actions)" />
+										  Content="Use 86Box version/next Windows builds (GitHub Actions)" />
 								<TextBlock Grid.Row="6" Grid.ColumnSpan="3" FontStyle="Italic"
 										   TextWrapping="Wrap"
 										   Text="This setting takes effect when you reopen the updater. Downloads use nightly.link to access GitHub Actions artifacts without signing in." />
