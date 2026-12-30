@@ -847,6 +847,108 @@ public class Download86Manager : ModelBase
             .Select(n => new AvailableBuild(n, releases.GetValueOrDefault(n))).ToList();
     }
 
+    /// <summary>List successful Windows builds from the version/next branch.</summary>
+    private async Task<List<GithubWorkflowRun>> FetchNextRuns(FetchJob fjob, HttpClient httpClient)
+    {
+        fjob.AddLog("Connecting to: " + NEXT_RUNS_URL);
+        var list = await FetchJson<GithubWorkflowRuns>(httpClient, NEXT_RUNS_URL);
+        var runs = list?.WorkflowRuns?.Where(run =>
+            run.Id > 0 && run.CheckSuiteId > 0 && run.RunNumber > 0 &&
+            run.HeadBranch == "version/next" && run.Conclusion == "success").ToList();
+
+        if (runs == null || runs.Count == 0)
+            throw new InvalidDataException("No successful version/next Windows builds found");
+
+        _nextRuns.Clear();
+        foreach (var run in runs)
+            _nextRuns[run.RunNumber] = run;
+        return runs;
+    }
+
+    private async Task<JenkinsBuild> FetchNextLatestBuild(FetchJob fjob, HttpClient httpClient)
+    {
+        var runs = await FetchNextRuns(fjob, httpClient);
+        // Successful workflows with expired artifacts cannot be installed.
+        foreach (var run in runs)
+        {
+            try { return await FetchNextBuild(fjob, httpClient, run); }
+            catch (InvalidDataException) { /* Look for an earlier build with artifacts. */ }
+        }
+        throw new InvalidDataException("No downloadable version/next Windows artifacts found");
+    }
+
+    private static async Task<JenkinsBuild> FetchNextBuild(FetchJob fjob, HttpClient httpClient, GithubWorkflowRun run)
+    {
+        string url = $"{NEXT_ARTIFACTS_URL}{run.Id}/artifacts?per_page=100";
+        fjob.AddLog("Connecting to: " + url);
+        var list = await FetchJson<GithubArtifacts>(httpClient, url);
+        var artifacts = list?.Artifacts?
+            .Where(a => a.Id > 0 && !a.Expired &&
+                a.Name != null && a.Name.StartsWith("86Box-Dev-Qt6-Windows-", StringComparison.Ordinal))
+            .Select(a => new JenkinsBase.Artifact
+            {
+                FileName = a.Name + ".zip",
+                DisplayPath = a.Name + ".zip",
+                RelativePath = $"{NIGHTLY_LINK}{run.CheckSuiteId}/artifacts/{a.Id}"
+            })
+            .ToList();
+
+        if (artifacts == null || artifacts.Count == 0)
+            throw new InvalidDataException($"GitHub Actions run #{run.RunNumber} has no active Windows Qt 6 artifacts");
+
+        return new JenkinsBuild
+        {
+            Number = run.RunNumber,
+            Url = run.HtmlUrl,
+            Artifacts = artifacts
+        };
+    }
+
+    private sealed class GithubWorkflowRuns
+    {
+        [JsonPropertyName("workflow_runs")]
+        public List<GithubWorkflowRun> WorkflowRuns { get; set; }
+    }
+
+    private sealed class GithubWorkflowRun
+    {
+        [JsonPropertyName("id")]
+        public long Id { get; set; }
+
+        [JsonPropertyName("check_suite_id")]
+        public long CheckSuiteId { get; set; }
+
+        [JsonPropertyName("run_number")]
+        public int RunNumber { get; set; }
+
+        [JsonPropertyName("head_branch")]
+        public string HeadBranch { get; set; }
+
+        [JsonPropertyName("conclusion")]
+        public string Conclusion { get; set; }
+
+        [JsonPropertyName("html_url")]
+        public string HtmlUrl { get; set; }
+    }
+
+    private sealed class GithubArtifacts
+    {
+        [JsonPropertyName("artifacts")]
+        public List<GithubArtifact> Artifacts { get; set; }
+    }
+
+    private sealed class GithubArtifact
+    {
+        [JsonPropertyName("id")]
+        public long Id { get; set; }
+
+        [JsonPropertyName("name")]
+        public string Name { get; set; }
+
+        [JsonPropertyName("expired")]
+        public bool Expired { get; set; }
+    }
+
     /// <summary>
     /// Finds which builds are official releases.
     /// </summary>
