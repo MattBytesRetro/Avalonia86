@@ -56,6 +56,13 @@ public class Download86Manager : ModelBase
     private const string JENKINS_LASTBUILD = JENKINS_BASE_URL + "/lastSuccessfulBuild";
     private const string JENKINS_ALL_BUILDS = JENKINS_BASE_URL + "/api/json?tree=allBuilds[number,url,result]";
 
+    // 86Box version/next uses GitHub Actions rather than the Jenkins master job.
+    private const string NEXT_RUNS_URL =
+        "https://api.github.com/repos/86Box/86Box/actions/workflows/cmake_windows_msys2.yml/runs" +
+        "?branch=version%2Fnext&event=push&status=success&per_page=100";
+    private const string NEXT_ARTIFACTS_URL = "https://api.github.com/repos/86Box/86Box/actions/runs/";
+    private const string NIGHTLY_LINK = "https://nightly.link/86Box/86Box/suites/";
+
     private const string GITHUB_URL = "https://api.github.com/repos/86Box/";
 
     //Only the newest is needed, as older releases are in OfficialBuilds.
@@ -91,6 +98,10 @@ public class Download86Manager : ModelBase
         UpdateStage.DownloadAssets, UpdateStage.ExtractAssets, UpdateStage.WriteAssetsToDisk);
 
     private readonly IUpdateEnvironment _env;
+    private readonly Dictionary<int, GithubWorkflowRun> _nextRuns = new();
+
+    /// <summary>Fetch Windows GitHub Actions builds from version/next rather than Jenkins master.</summary>
+    public bool UseNextBuilds { get; set; } = true;
 
     private double _current_progress;
     private bool _is_fetching_log, _is_updating;
@@ -226,8 +237,10 @@ public class Download86Manager : ModelBase
 
             fjob.AddLog("");
 
-            var build = await FetchBuildInfo(fjob, httpClient, JENKINS_LASTBUILD);
-            if (build.Number < MIN_LATEST_BUILD)
+            var build = UseNextBuilds
+                ? await FetchNextLatestBuild(fjob, httpClient)
+                : await FetchBuildInfo(fjob, httpClient, JENKINS_LASTBUILD);
+            if (!UseNextBuilds && build.Number < MIN_LATEST_BUILD)
                 throw new InvalidDataException("Parsing failed, invalid response");
 
             SelectBuild(build);
@@ -235,7 +248,10 @@ public class Download86Manager : ModelBase
             //Note, must be done after updating Artifacts.
             LatestBuild = build.Number;
 
-            await FetchChangelog(build, fjob, httpClient);
+            if (UseNextBuilds)
+                fjob.AddLog($"86Box version/next GitHub Actions run #{build.Number} (Windows Qt 6)");
+            else
+                await FetchChangelog(build, fjob, httpClient);
         });
     }
 
@@ -247,6 +263,14 @@ public class Download86Manager : ModelBase
     {
         StartFetch(fjob, async httpClient =>
         {
+            if (UseNextBuilds)
+            {
+                var runs = await FetchNextRuns(fjob, httpClient);
+                AvailableBuilds = CreateBuildList(runs.Select(run => run.RunNumber),
+                    new Dictionary<int, string>());
+                return;
+            }
+
             var releases = await FetchReleases(fjob, httpClient);
 
             try
@@ -281,11 +305,21 @@ public class Download86Manager : ModelBase
     {
         StartFetch(fjob, async httpClient =>
         {
-            var build = await FetchBuildInfo(fjob, httpClient, $"{JENKINS_BASE_URL}/{build_number}");
+            JenkinsBuild build;
+            if (UseNextBuilds)
+            {
+                if (!_nextRuns.TryGetValue(build_number, out var run))
+                    throw new InvalidDataException("GitHub Actions run is no longer in the available build list");
+                build = await FetchNextBuild(fjob, httpClient, run);
+            }
+            else
+            {
+                build = await FetchBuildInfo(fjob, httpClient, $"{JENKINS_BASE_URL}/{build_number}");
+            }
 
             SelectBuild(build);
-
-            await FetchChangelog(build, fjob, httpClient);
+            if (!UseNextBuilds)
+                await FetchChangelog(build, fjob, httpClient);
         });
     }
 
@@ -436,7 +470,11 @@ public class Download86Manager : ModelBase
 
     private async Task<List<ExtractedFile>> Download86Box(DownloadJob job, HttpClient httpClient, ProgressCalculator progress)
     {
-        string url = $"{JENKINS_BASE_URL}/{job.Number}/artifact/{job.Build.RelativePath}";
+        // Public GitHub Actions archives are downloaded through nightly.link.
+        // Jenkins artifacts retain their original download URL.
+        string url = job.Build.RelativePath.StartsWith(NIGHTLY_LINK, StringComparison.Ordinal)
+            ? job.Build.RelativePath
+            : $"{JENKINS_BASE_URL}/{job.Number}/artifact/{job.Build.RelativePath}";
 
         job.AddLog($"Downloading artifact: {job.Build.FileName}");
         var data = await DownloadFile(job, httpClient, url, BOX_SIZE_ESTIMATE, progress, UpdateStage.Download86Box);
