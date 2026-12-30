@@ -270,7 +270,7 @@
 							</StackPanel>
 						</gb:GroupBox>
 						<gb:GroupBox Header="{DynamicResource Grp.SelectionNewBuild}" Theme="{StaticResource GroupBoxClassic}" Grid.Row="1" Margin="0, 0, 0, 10">
-							<Grid ColumnDefinitions="Auto, 10, *" RowDefinitions="Auto, Auto, Auto, Auto, Auto" Margin="5, 2">
+							<Grid ColumnDefinitions="Auto, 10, *" RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto, Auto" Margin="5, 2">
 								<TextBlock Text="{DynamicResource Upd.PrefCpuArch}" Grid.Column="0" Grid.Row="0" VerticalAlignment="Center" />
 								<ComboBox ItemsSource="{Binding Architectures}" SelectedItem="{Binding SelectedArch}" Grid.Column="2" Grid.Row="0" HorizontalAlignment="Stretch" />
 								<TextBlock Text="{DynamicResource Upd.PrefOS}" Grid.Column="0" Grid.Row="1" VerticalAlignment="Center" />
@@ -278,6 +278,12 @@
 								<CheckBox IsChecked="{Binding PrefNDR}" Content="{DynamicResource Upd.PrefNDR}" Grid.Row="2" Grid.ColumnSpan="3" Margin="0, 10, 0, 0" />
 								<CheckBox IsChecked="{Binding UpdateROMs}" Content="{DynamicResource Upd.UpdateRoms}" Grid.Row="3" Grid.ColumnSpan="3" Margin="0, 10, 0, 0" />
 								<TextBlock Grid.Row="4" Grid.ColumnSpan="3" FontStyle="Italic" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Text="{DynamicResource Upd.RomsNote}" />
+								<CheckBox Grid.Row="5" Grid.ColumnSpan="3" Margin="0, 10, 0, 0"
+										  IsChecked="{Binding UseNextBuilds}"
+										  Content="Use 86Box version/next Windows builds (GitHub Actions)" />
+								<TextBlock Grid.Row="6" Grid.ColumnSpan="3" FontStyle="Italic"
+										   TextWrapping="Wrap"
+										   Text="This setting takes effect when you reopen the updater. Downloads use nightly.link to access GitHub Actions artifacts without signing in." />
 							</Grid>
 						</gb:GroupBox>
 					</Grid>
